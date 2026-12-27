@@ -11,7 +11,7 @@ Keys:    space next place   w next weather   + - hour   a by itself again   q qu
 Options: --blocks  coloured blocks instead of a real picture (for terminals without the kitty graphics protocol, chosen by itself)
          --fps N   pictures a second (25)
 """
-import base64, os, select, shutil, subprocess, sys, time, zlib
+import base64, os, select, shutil, subprocess, sys, threading, time, zlib
 
 for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(name, "1")
@@ -31,10 +31,19 @@ H, W = lakeview.H, lakeview.W
 smooth = lambda q: q * q * (3 - 2 * q)
 
 
+def ahead(place, pause):
+    """Draws the animals of the mountain before they are needed, so that no picture waits for them."""
+    for _ in place.poses():
+        time.sleep(pause)
+
+
 class Show:
     def __init__(self, place=None, weather=None, hour=None):
         self.fixed, self.kind, self.hour = place, weather, hour
-        self.views, self.t0 = {}, time.time()
+        self.views = {}
+        if place in (None, "mountain"):
+            self.view("mountain")                    # now, while nothing is seen yet: about 3 seconds
+        self.t0 = time.time()
         self.place, self.before, self.turned = place or "lake", None, -99.0
         self.goal = self.now = self.numbers()
         self.old, self.changed, self.last = self.now, -99.0, {}
@@ -54,7 +63,12 @@ class Show:
 
     def view(self, name):
         if name not in self.views:
-            self.views[name] = PLACES[name]()
+            first, place = not self.views, PLACES[name]()
+            self.views[name] = place
+            if name == "mountain" and first:
+                ahead(place, 0)
+            elif name == "mountain":                 # another place is on the screen: slowly, beside it
+                threading.Thread(target=ahead, args=(place, 0.12), daemon=True).start()
         return self.views[name]
 
     def frame(self, t):
