@@ -1,11 +1,12 @@
 """Two more places, made of the same signs as the lake (lakeview.py); play.py shows them.
-Mountain: sheep in the snow, and now and then somebody else comes by.   Room: somebody writes code and drinks tea, and
+Mountain: sheep in the snow (flock.py), and now and then somebody else comes by.   Room: somebody writes code and drinks tea, and
 the window shows the weather at the lake. The screen, the lamp and the window light the room.  frame(t, numbers, hour) gives one picture."""
 import math, random, re, zlib
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+import flock
 from lakeview import COLS, CREAM, F, GH, GW, H, INK, N, PAD, SEA, SKY, SP, W, Lake, bytes_, cloth, flat, rgb, soft
 
 SMOOTH = lambda q: q * q * (3 - 2 * q)
@@ -20,205 +21,27 @@ def chance(*key):
     return random.Random(zlib.crc32(repr((SALT, *key)).encode())).random()
 
 
-# ---------------------------------------------------------------- animals: signs, and below them the colour of each sign
-def art(text):
-    rows = text.strip("\n").split("\n")
-    wide = max(len(r) for r in rows)
-    return [r.ljust(wide) for r in rows]
-
-
-WOOL, FACE, HORN = rgb("fbf1c7"), rgb("8f7f70"), rgb("d5c4a1")
-PAINT = {"w": WOOL, "f": FACE, "h": HORN, "g": rgb("d5c4a1"), "b": rgb("c98a50"), "d": rgb("a5673f"), "o": rgb("fe8019"), "c": rgb("fbf1c7"),
-         "k": rgb("8a6a50"), "n": rgb("b98a5a"), "e": rgb("282828"), "r": rgb("fb4934"), "y": rgb("fabd2f"), "s": rgb("bdae93")}
-SHEEP = {
-    "walk0": (art(r"""
-    ,oOOOo.
- __(OoOoOoO)
-(' )oOoOoOo)
- \_)OoOoOoO'
-    |/  \|
-"""), art(r"""
-    wwwwwww
- ffwwwwwwwww
-fefwwwwwwwww
- ffwwwwwwwww
-    ff  ff
-""")),
-    "walk1": (art(r"""
-    ,oOOOo.
- __(OoOoOoO)
-(' )oOoOoOo)
- \_)OoOoOoO'
-    \|  |/
-"""), None),
-    "stand": (art(r"""
-    ,oOOOo.
- __(OoOoOoO)
-(' )oOoOoOo)
- \_)OoOoOoO'
-    ||  ||
-"""), None),
-    "graze0": (art(r"""
-
-    ,oOOOOo.
-   (OoOoOoOO)
- _(oOoOoOoO)
-(')`||'`||'
-"""), art(r"""
-
-    wwwwwwww
-   wwwwwwwwww
- fwwwwwwwwww
-fefwffwwffw
-""")),
-    "graze1": (art(r"""
-
-    ,oOOOOo.
-   (OoOoOoOO)
-  (oOoOoOoO)
-(,)`||'`||'
-"""), art(r"""
-
-    wwwwwwww
-   wwwwwwwwww
-  wwwwwwwwww
-fffwffwwffw
-"""))}
-FOX = {"walk0": (art(r"""
- ^,^
-<'  \_____ ,~~~.
- `-,;;;;;;)~~~~'
-    |\   /|
-"""), art(r"""
- ooo
-oeooooooooooooocc
- ccooooooooooooc
-    dd   dd
-""")), "walk1": (art(r"""
- ^,^
-<'  \_____ ,~~~.
- `-,;;;;;;)~~~~'
-    /|   |\
-"""), None), "stand": (art(r"""
- ^,^
-<'  \_____ ,~~~.
- `-,;;;;;;)~~~~'
-    ||   ||
-"""), None)}
-HARE = {"walk0": (art(r"""
- \\
-(' \__
- "-;;;)o
-  /  \_
-"""), art(r"""
- gg
-gegggg
- gggggcc
-  g  gg
-""")), "walk1": (art(r"""
-  __
-(' \\_
- "-;;;)o
- _/ _/
-"""), art(r"""
-  gg
-gegggg
- gggggcc
- gg gg
-"""))}
-HARE["stand"] = HARE["walk0"]
-STAG = {"walk0": (art(r"""
-\_|/ \|_/
-  \\_//
- <' _)
-  "\ \_______
-    \;;;::;; \^
-    |;:/~~\;:|
-    |/     \|
-    |       |
-"""), art(r"""
-hhhh hhhh
-  hhhhh
- nennn
-  cnnnnnnnnnn
-    nnnnnnnnncc
-    nnnnnnnnnn
-    dd     dd
-    d       d
-""")), "walk1": (art(r"""
-\_|/ \|_/
-  \\_//
- <' _)
-  "\ \_______
-    \;;;::;; \^
-    |;:/~~\;:|
-    \|     |/
-     |     |
-"""), art(r"""
-hhhh hhhh
-  hhhhh
- nennn
-  cnnnnnnnnnn
-    nnnnnnnnncc
-    nnnnnnnnnn
-    dd     dd
-     d     d
-"""))}
-STAG["stand"] = STAG["walk0"]
-BEAR = {"walk0": (art(r"""
-      _.-------.
- n__n'%&%%&%&%%&\
-(' %%%&%&%%&%%&%%)
-`o_%&%%&%&%&%%&%%|
-   |%&|~~~~|%&%|
-   |_/      \_|
-"""), art(r"""
-      kkkkkkkkkk
- kkkkkkkkkkkkkkkk
-kekkkkkkkkkkkkkkkk
-kkkkkkkkkkkkkkkkkk
-   kkkkkkkkkkkkk
-   kkk      kkk
-""")), "walk1": (art(r"""
-      _.-------.
- n__n'%&%%&%&%%&\
-(' %%%&%&%%&%%&%%)
-`o_%&%%&%&%&%%&%%|
-   |%&|~~~~|%&%|
-    \_|    |_/
-"""), None)}
-BEAR["stand"] = BEAR["walk0"]
-PENGUIN = {"walk0": (art(r"""
- ,-.
-<' )\
-(  )|\
- "-"
-"""), art(r"""
- sss
-yesss
-ccccss
- yyy
-""")), "walk1": (art(r"""
-  ,-.
- <' )\
-/(  )|
-  "-"
-"""), art(r"""
-  sss
- yesss
-sccccs
-  yyy
-"""))}
-PENGUIN["stand"] = PENGUIN["walk0"]
-EYES = {id(SHEEP): "f", id(FOX): "o", id(HARE): "g", id(STAG): "n", id(BEAR): "k", id(PENGUIN): "c"}               # the colour around the eye
-HERD = [  # who, colour of the coat, home, foot, how fast
-    (SHEEP, None, 0.60, 280, 9), (SHEEP, None, 0.86, 306, 9), (SHEEP, None, 0.20, 348, 9)]
-GUESTS = [(FOX, 44, 318), (HARE, 62, 344), (STAG, 34, 290), (BEAR, 24, 330), (FOX, 40, 284), (HARE, 58, 300), (PENGUIN, 15, 326), (STAG, 30, 346)]
+# who passes by: points a second, foot, size
+GUESTS = [("fox", 44, 318, 1.0), ("hare", 58, 344, 1.0), ("stag", 34, 292, 0.88), ("bear", 27, 330, 1.05), ("fox", 40, 296, 0.85), ("hare", 54, 302, 0.8), ("penguin", 24, 326, 0.95), ("stag", 30, 346, 1.1)]
 
 
 class Mountain(Lake):
     """High up, always in the snow. The sky is the one of the lake."""
     every = 8
+
+    def __init__(self):
+        super().__init__()
+        self.fir_light = None
+        self.sheep, self.guests = flock.Flock(self, chance), flock.Guests(self, chance)
+
+    def poses(self):
+        """Every drawing of the animals once, before the place is seen."""
+        for who in (self.sheep, self.guests):
+            for name in who.names():
+                yield who.get(*name)
+
+    def plan(self, t):
+        return self.sheep.plan(t)
 
     def land(self):
         super().land()                                       # rainbow and northern lights
@@ -256,6 +79,10 @@ class Mountain(Lake):
         self.lit, self.roof = np.zeros((SKY, COLS), bool), (0, 0)
         ink = self.spread(grid)[:, :W]
         self.signs, self.tone, self.cold, self.haze = (ink, ink), tone, tone, haze[..., None]
+        low = np.interp(np.arange(W) / W, fx, slope)[None] - (SP - np.arange(SP)[:, None] - 0.5)         # the snow in front of the mountains, in points and not in signs
+        self.hill = Image.fromarray(bytes_(np.clip(low / 3 + 0.5, 0, 1) * 255))
+        self.hill_light = np.clip(1 - low / 26, 0, 1)[..., None].astype(F)
+        self.hill_ink = Image.fromarray(bytes_(np.clip(low / 3 + 0.5, 0, 1) * ink * 255))
         self.solid = Image.fromarray(bytes_(solid * 255))
         self.block = np.zeros((SKY, COLS, 1), F)
         self.lamp = np.zeros((SKY, COLS, 1), F)
@@ -266,7 +93,6 @@ class Mountain(Lake):
         self.field_sign = pick("  .   '  ` .  ,  *  ~ .")[(u * 22.99).astype(int)]
         self.field_grass = (r.random((SEA, COLS)) > 0.975) & (np.arange(SEA)[:, None] > 0)
         self.field_sign[self.field_grass] = pick("\"vw\"")[r.integers(0, 4, self.field_grass.sum())]
-        self.cast = {}
         self.firs = [(x * W, foot, *self.tree(tall, n)) for n, (x, foot, tall) in enumerate([(0.04, 296, 10), (0.965, 290, 9), (0.99, 392, 15), (0.0, 398, 15)])]
 
     def scenery(self, dull, tones, clear, snow, fog, bow):
@@ -281,6 +107,10 @@ class Mountain(Lake):
         px = soft(c * self.shine * 0.70, SEA)
         px.paste(flat(ink * self.shine * 1.05, SEA), (0, 0), self.mask(self.field_sign, 0.85))
         self.field = px
+        top = np.asarray(px.crop((0, 0, W, 1)), F)          # it goes on in the colour of the field, and is lighter where it ends
+        top = np.stack([np.convolve(np.pad(top[0, :, k], 20, "edge"), np.ones(41) / 41, "valid") for k in range(3)], -1)[None]
+        self.ground.paste(Image.fromarray(bytes_(top + (CREAM * self.shine * 0.80 - top) * self.hill_light * 0.42)), (0, 0), self.hill)
+        self.ground.paste(flat(self.land_cells * 1.18 + 6, SKY), (0, 0), self.hill_ink)
 
     def tree(self, tall, seed):
         """A small fir under snow."""
@@ -315,82 +145,36 @@ class Mountain(Lake):
         height = np.linspace(1.14, 0.78, n * GH, dtype=F)[:, None, None]                                # light from above
         return under * much * height * (1 - ink)[..., None] + colour * 1.12 * ink[..., None], alpha[..., None].astype(F)
 
-    def animal(self, book, pose, left, coat=None):
-        """One pose of an animal, ready to be put anywhere. Kept: it is drawn once."""
-        key = id(book), pose, left, coat
-        if key not in self.cast:
-            rows, tones = book[pose]
-            tones = tones or book["graze0" if pose == "graze1" else "walk0"][1]
-            rows, tones = [r.ljust(len(rows[0])) for r in rows], [r.ljust(len(rows[0])) for r in tones]
-            wide = max(len(r) for r in rows + tones)
-            rows, tones = [r.ljust(wide) for r in rows], [r.ljust(wide) for r in tones]
-            if not left:
-                rows, tones = [r[::-1].translate(TURN) for r in rows], [r[::-1] for r in tones]
-            paint = dict(PAINT)
-            if coat:
-                paint["w" if book is SHEEP else "b"] = rgb(coat)
-                paint["d"] = rgb(coat) * 0.8
-            px, a = self.stamp(rows, tones, paint, 0.66 if book is SHEEP else 0.56, {"e": EYES.get(id(book), "b")})
-            self.cast[key] = np.pad(px * a, ((0, 0), (1, 2), (0, 0))), np.pad(a, ((0, 0), (1, 2), (0, 0)))
-        return self.cast[key]
-
-    def show(self, px, a, x, foot, light, shadow=True):
-        """Puts it on the picture, x = its middle; also between two points, so it glides."""
-        h, w = px.shape[:2]
-        x -= w / 2
-        o, f = math.floor(x), np.float32(x % 1)
-        if f:
-            px, a = px.copy(), a.copy()
-            px[:, 1:], a[:, 1:] = px[:, 1:] * (1 - f) + px[:, :-1] * f, a[:, 1:] * (1 - f) + a[:, :-1] * f
-        top = int(round(foot)) - h
-        x0, x1, y0, y1 = max(0, o), min(W, o + w), max(0, top), min(H, top + h)
-        if x1 <= x0 or y1 <= y0:
-            return
+    def planted(self, x, foot, px, a, light):
+        """A fir, ready for the picture: gives its foot and what puts it there."""
+        (h, w), x, y = px.shape[:2], round(x - px.shape[1] / 2), round(foot) - px.shape[0]
+        x0, x1, y0, y1 = max(0, x), min(W, x + w), max(0, y), min(H, y + h)
+        px, a = (v[y0 - y:y1 - y, x0 - x:x1 - x] for v in (px, a))
+        px, through = np.rint(np.clip(px * light, 0, 255) * 256).astype(np.uint32), np.rint((1 - a) * 256).astype(np.uint32)
         part = self.canvas[PAD + y0:PAD + y1, PAD + x0:PAD + x1]
-        if shadow:
-            yy, xx = np.mgrid[y0:y1, x0:x1]
-            d = np.clip(1.2 - np.hypot((xx - o - w / 2) / (w * 0.42), (yy - foot + 3) / 6), 0, 1)[..., None] * 0.45
-            old = part * (1 - d.astype(F))
-        else:
-            old = part.astype(F)
-        px, a = (v[y0 - top:y1 - top, x0 - o:x1 - o] for v in (px, a))
-        part[:] = np.clip(old * (1 - a) + px * light, 0, 255)
+        def draw():
+            part[:] = np.minimum(255, (part * through + px) >> 8)
+        return foot, draw
 
     def life(self, t, flash):
         light = np.clip(self.shine * (1.12 + flash), 0.16, 1.5).astype(F)
         todo = []
-        for n, (book, coat, home, foot, fast) in enumerate(HERD):
-            long = 15 + 7 * chance(n, "long")
-            k, f = divmod(t / long + chance(n, "start"), 1)
-            here, there = (home * W + 62 * (2 * chance(n, k + j, "x") - 1) for j in (0, 1))
-            walk, way = abs(there - here) / fast, there < here
-            s = f * long
-            if s < walk:                                     # it walks: the legs go with the ground
-                x, pose = here + (there - here) * s / walk, "walk%d" % (int(s * fast / 7) % 2)
-            else:
-                x, what = there, chance(n, k, "what")
-                pose = "stand" if what < 0.3 or s - walk < 0.8 or f > 0.95 else "graze%d" % (int((s - walk) * 1.6) % 2)
-            todo.append((foot, x, book, pose, way, coat, 0.0))
         k, f = divmod(t / 36 + 0.55, 1)                      # somebody comes by
         if chance(k, "guest") < 0.85:
-            book, fast, foot = GUESTS[int(chance(k, "who") * len(GUESTS))]
+            kind, fast, foot, size = GUESTS[int(chance(k, "who") * len(GUESTS))]
             way, s = chance(k, "way") < 0.5, f * 36
-            stop, rest = 0.25 + 0.5 * chance(k, "stop"), 2.5 + 2 * chance(k, "rest")
-            whole = (W + 180) / fast
-            q = min(s, stop * whole) + max(0, s - stop * whole - rest)
-            still = stop * whole <= s < stop * whole + rest
-            x = -90 + q * fast
-            up = 0.0
-            if book is HARE and not still:
-                up = abs(math.sin(q * 6.5)) * 9
-            pose = "stand" if still else "walk%d" % (int(q * (2.1 if book is HARE else fast / 9)) % 2)
-            todo.append((foot, W - x if way else x, book, pose, way, None, up))
-        todo += [(foot, x, px, a, 0, 0, 0) for x, foot, px, a in self.firs]
-        for foot, x, book, pose, way, coat, up in sorted(todo, key=lambda v: v[0]):
-            if isinstance(book, np.ndarray):
-                self.show(book, pose, x, foot, light, False)
-                continue
-            self.show(*self.animal(book, pose, way, coat), x, foot - up, light)
+            stop, rest, soft = 0.25 + 0.5 * chance(k, "stop"), 2.5 + 2 * chance(k, "rest"), 0.7
+            side = 15 + flock.BEASTS[kind]["wide"] * size / 2        # it begins and ends just outside of the picture
+            whole = (W + 2 * side) / fast                    # with the rest this must stay below 36 seconds, or it vanishes on the way
+            a = stop * whole                                 # it stops for a moment: slower, stands, and goes on
+            u, v = min(1.0, max(0.0, (s - a) / soft)), min(1.0, max(0.0, (s - a - rest) / soft))
+            gone = fast * (min(s, a) + soft * (u - u * u / 2) + soft * v * v / 2 + max(0.0, s - a - rest - soft))
+            x, still = gone - side, flock.ease(u) * (1 - flock.ease(v))
+            todo.append((foot, lambda: self.guests.beside(t, kind, W - x if way else x, foot, way, gone, still, size, light)))
+        if self.fir_light is None or not np.array_equal(light, self.fir_light[0]):       # the firs in this light; they stand still
+            self.fir_light = light, [self.planted(*fir, light) for fir in self.firs]
+        for foot, draw in sorted(todo + self.fir_light[1] + self.sheep.cast(t, light), key=lambda v: v[0]):       # whoever is in front comes last
+            draw()
 
     def frame(self, t, p, hour):
         cover, grey, dark, rain, snow, fog, bolt, wind, bow, north, fall, fly, birds = (float(v) for v in p)

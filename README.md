@@ -6,7 +6,7 @@ Moving ASCII art places for your terminal, in Gruvbox colours. Every tree, wave 
 
 ![The lake at night](demo/lake.gif)
 
-**The mountain**: sheep in the snow, and sometimes a fox, a stag, a bear or somebody else walks by
+**The mountain**: woolly sheep and a lamb graze, look around and dream in the snow, and sometimes a fox, a stag, a bear or somebody else walks by
 
 ![The mountain in the snow](demo/mountain.gif)
 
@@ -39,7 +39,7 @@ It looks best with [FiraCode Nerd Font Mono](https://www.nerdfonts.com/). Withou
 
 ## How it works
 
-`lakeview.py` draws the lake, the sky and the weather. `scenes.py` has the mountain and the room. A weather is only a row of numbers, so one flows into the next. Each place has `frame(t, numbers, hour)`, which gives one picture as a NumPy array, so you can use them in your own program:
+`lakeview.py` draws the lake, the sky and the weather. `scenes.py` has the mountain and the room, and `flock.py` the animals of the mountain. A weather is only a row of numbers, so one flows into the next. Each place has `frame(t, numbers, hour)`, which gives one picture as a NumPy array, so you can use them in your own program:
 
 ```python
 import numpy as np, lakeview
